@@ -1,0 +1,1358 @@
+{
+  "name": "ABANDONED CART",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "773a8415-367f-4433-bb8b-b34d28c64579",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        384
+      ],
+      "id": "eb1dabe9-4462-4af7-b45a-e3a829bf3d26",
+      "name": "Webhook",
+      "webhookId": "773a8415-367f-4433-bb8b-b34d28c64579",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "ABANDONED CART"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get raw data safely\nconst data = $json.body || $json;\n\n// 1. EXTRACTION WITH MAXIMUM FALLBACKS\n\n// Extract names\nconst billing_name = data.billing_address?.first_name || data.customer?.first_name || null;\nconst shipping_name = data.shipping_address?.first_name || null;\n\n// Extract phone numbers (Looking everywhere possible)\nconst shipping_phone = data.shipping_address?.phone || null;\nconst billing_phone = data.billing_address?.phone || null;\nconst customer_phone = data.customer?.phone || data.customer?.default_address?.phone || null;\n\n// 2. SMART LOGIC\n\n// Smart name selection (Prioritizing billing name if available, per your request)\nconst first_name = \n  billing_name \n    ? billing_name \n    : (shipping_name || \"there\");\n\n// Smart phone selection (Prioritizing shipping phone, per your request)\nconst phone = shipping_phone || billing_phone || customer_phone || null;\n\n\n// 3. SAFETY CHECKS\n\n// Stop flow if no phone number found anywhere\nif (!phone) {\n  return []; // Clean exit so your workflow doesn't throw a red error later\n}\n\n// Extract remaining variables\nconst email = data.email || data.customer?.email || null;\nconst product = data.line_items?.[0]?.title || \"items in your cart\";\nconst product_id = data.line_items?.[0]?.product_id || data.line_items?.[0]?.id || null;\nconst price = data.total_price || data.subtotal_price || null;\nconst checkout_url = data.abandoned_checkout_url || null;\nconst created_at = data.created_at || null;\nconst store_name = data.shop?.name || \"our store\";\n\n\n// 4. OUTPUT CLEAN DATA\nreturn [{\n  json: {\n    first_name,\n    phone,\n    email,\n    product,\n    product_id,\n    price,\n    checkout_url,\n    created_at,\n    store_name\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        224,
+        384
+      ],
+      "id": "1de4a914-0e0a-462b-960e-209615336007",
+      "name": "Code in JavaScript",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "RETREIVING IMP DATA"
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1568,
+        192
+      ],
+      "id": "4602c9a0-6c29-4b05-b3a3-160f72fc4fda",
+      "name": "Wait",
+      "webhookId": "42e9404a-d5b2-4b1a-a7fa-d4d50ed24dc1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "1 HOURS"
+    },
+    {
+      "parameters": {
+        "url": "https://de7isd-p0.myshopify.com/admin/api/2024-01/orders.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "status",
+              "value": "any"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Code in JavaScript').item.json.email }}"
+            },
+            {
+              "name": "created_at_min",
+              "value": "={{ $('Webhook').item.json.body.created_at }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1792,
+        192
+      ],
+      "id": "b23e422d-b080-4e35-bffe-f9c8007b585f",
+      "name": "HTTP Request",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "2TIhQDWqqh27z3bz",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "ORDER IS COMPLETED OR NOT"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ee5a943d-3206-40f0-8d75-2f32bfe428fc",
+              "leftValue": "={{ $('HTTP Request').item.json.orders.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2240,
+        192
+      ],
+      "id": "a1da7b09-b2ef-4159-9ca9-daff10abeadf",
+      "name": "If",
+      "notesInFlow": true,
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        3808,
+        96
+      ],
+      "id": "bd40eeae-a53b-414a-9202-79728ca3adf1",
+      "name": "Wait1",
+      "webhookId": "8635ce80-3e97-4e7e-9ea8-eef66f7cb53a",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "24HRS"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "=Hey {{ $('Code in JavaScript').item.json.first_name }}! 👋 Looks like you left a few items in your cart at Pearl India. They're selling out fast, so grab yours before they're gone! Complete your order here: {{ $('Code in JavaScript').item.json.checkout_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        3136,
+        0
+      ],
+      "id": "25f914cb-1828-4dd1-88c6-a07950b4397b",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "twilioApi": {
+          "id": "pwewyZJYWkKvGBv4",
+          "name": "Twilio account"
+        }
+      },
+      "notes": "1ST MESSAGE "
+    },
+    {
+      "parameters": {
+        "url": "https://de7isd-p0.myshopify.com/admin/api/2024-01/orders.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $('Code in JavaScript').item.json.email }}"
+            },
+            {
+              "name": "created_at_min",
+              "value": "={{ new Date($('Code in JavaScript').item.json.created_at).toISOString() }}"
+            },
+            {
+              "name": "status",
+              "value": "any"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4480,
+        0
+      ],
+      "id": "dffb3d19-49a8-4e66-b001-33b4b3d2db83",
+      "name": "HTTP Request1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "2TIhQDWqqh27z3bz",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "ORDER COMPLETED OR NOT"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0a67ebf3-af03-4e47-9596-2bab7b25b5f6",
+              "leftValue": "={{ $('HTTP Request1').item.json.orders.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4928,
+        0
+      ],
+      "id": "ca5bfd1f-864a-4764-b71e-56f847edacfa",
+      "name": "If1",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://de7isd-p0.myshopify.com/admin/api/2024-04/price_rules/1751197220975/discount_codes.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"discount_code\": {\n    \"code\": \"RECOVER-{{ $json.first_name.toUpperCase() }}-{{ Math.floor(1000 + Math.random() * 9000) }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        2464,
+        96
+      ],
+      "id": "b8efc612-1925-4b4a-bcb5-6567a66e6184",
+      "name": "HTTP Request2",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "2TIhQDWqqh27z3bz",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "DISCOUNT"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.twilio.com/2010-04-01/Accounts/ACddea38fd9f03f1d2e1efa9925678e286/Messages.json?To=whatsapp:%2B14155238886&From=whatsapp:%2B918262966254&DateSent>={{ encodeURIComponent($now.minus({ minutes: 1 }).toISO()) }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "twilioApi",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        4032,
+        96
+      ],
+      "id": "dba6a691-2aa6-45e4-b028-510026703d8c",
+      "name": "HTTP Request3",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "twilioApi": {
+          "id": "pwewyZJYWkKvGBv4",
+          "name": "Twilio account"
+        }
+      },
+      "notes": "CUSTOMER REPLIED OR NOT"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "=Hi {{ $('Code in JavaScript').item.json.first_name }}, still thinking about your Pearl India favorites? 🛍️ Use code {{ $('HTTP Request2').item.json.discount_code.code }} at checkout to get 10% off your order if you complete it today. Click here to pick up right where you left off: {{ $('Code in JavaScript').item.json.checkout_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        5152,
+        0
+      ],
+      "id": "9de99c87-2d1f-456f-b091-bb000969c543",
+      "name": "Send an SMS/MMS/WhatsApp message1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "twilioApi": {
+          "id": "pwewyZJYWkKvGBv4",
+          "name": "Twilio account"
+        }
+      },
+      "notes": "2ND MESSAGE "
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5600,
+        0
+      ],
+      "id": "217872a4-d280-48e6-97c0-16967b884ccd",
+      "name": "Wait2",
+      "webhookId": "fb13f889-eb9e-41b9-a5b7-5f6ebeae2c2a",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "48HRS"
+    },
+    {
+      "parameters": {
+        "url": "https://de7isd-p0.myshopify.com/admin/api/2024-01/orders.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "email",
+              "value": "={{ $('Code in JavaScript').item.json.email }}"
+            },
+            {
+              "name": "created_at_min",
+              "value": "={{ new Date($('Code in JavaScript').item.json.created_at).toISOString() }}"
+            },
+            {
+              "name": "status",
+              "value": "any"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        5824,
+        0
+      ],
+      "id": "8b5c00e9-7778-4f77-b0bb-15b294e6facf",
+      "name": "HTTP Request5",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "2TIhQDWqqh27z3bz",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "ORDER COMPLETED OR NOT"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4780845a-62e3-43b9-bcfc-7ffffedb4304",
+              "leftValue": "={{ $now.setZone('Asia/Kolkata').hour }}",
+              "rightValue": 9,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "493431a0-2b76-45b3-819a-2d77680168d4",
+              "leftValue": "={{ $now.setZone('Asia/Kolkata').hour }}",
+              "rightValue": 22,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        2688,
+        96
+      ],
+      "id": "d078cdc2-2a4d-45ef-a88a-faea324fd215",
+      "name": "If2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $now.setZone('Asia/Kolkata').hour >= 9 ? $now.setZone('Asia/Kolkata').plus({ days: 1 }).set({ hour: 9, minute: 0, second: 0 }).toISO() : $now.setZone('Asia/Kolkata').set({ hour: 9, minute: 0, second: 0 }).toISO() }}"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        2912,
+        192
+      ],
+      "id": "b6873f5d-d644-4ff5-857b-804cfacadbd8",
+      "name": "Wait3",
+      "webhookId": "2975631d-56b9-4585-8b30-cffa7150d7eb",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "=Hey {{ $('Code in JavaScript2').item.json.first_name }}! 👋 Looks like you left a few items in your cart at Pearl India. They're selling out fast, so grab yours before they're gone! Complete your order here: {{ $('Code in JavaScript2').item.json.checkout_url }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        3136,
+        192
+      ],
+      "id": "18c5a899-cff8-4265-af45-45c34430eb3d",
+      "name": "Send an SMS/MMS/WhatsApp message3",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "twilioApi": {
+          "id": "pwewyZJYWkKvGBv4",
+          "name": "Twilio account"
+        }
+      },
+      "notes": "1ST MESSAGE "
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        3360,
+        96
+      ],
+      "id": "84eebe60-e609-4f48-9ee5-feda594bd196",
+      "name": "Merge",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE abandoned_carts \nSET \n  order_completed = {{ ($('HTTP Request').item.json.orders || $('HTTP Request').item.json.body?.orders || []).length > 0 ? true : false }},\n  order_value = {{ \n    (() => {\n      const orders = $('HTTP Request').item.json.orders || $('HTTP Request').item.json.body?.orders;\n      if (!orders || orders.length === 0) return 0;\n      const o = orders[0];\n      const rawPrice = o.total_price || o.current_total_price || o.total_price_set?.shop_money?.amount || 0;\n      return parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;\n    })() \n  }},\n  completed_at = {{ ($('HTTP Request').item.json.orders || $('HTTP Request').item.json.body?.orders || []).length > 0 ? 'NOW()' : 'NULL' }},\n  completed_after_hours = {{ ($('HTTP Request').item.json.orders || $('HTTP Request').item.json.body?.orders || []).length > 0 ? 1 : 'NULL' }},\n  recovered_by_message = {{ ($('HTTP Request').item.json.orders || $('HTTP Request').item.json.body?.orders || []).length > 0 ? 0 : 'NULL' }}\nWHERE phone = '{{ $('Code in JavaScript').item.json.phone }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        2016,
+        192
+      ],
+      "id": "46307870-97ce-4980-b09a-adfe0bc3cfd0",
+      "name": "Execute a SQL query",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Get the data from previous node\nconst data = $json;\n\n// Generate random number between 1-100\nconst randomNumber = Math.floor(Math.random() * 100) + 1;\n\n// 10% chance to be in control group (receives NO messages)\nconst isControlGroup = randomNumber <= 10;\n\n// Add flags to your data\ndata.is_control_group = isControlGroup;\ndata.random_assign = randomNumber;\n\nreturn [{\n  json: data\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        384
+      ],
+      "id": "47719bd8-41aa-4b65-b671-6a80079fd8a2",
+      "name": "Code in JavaScript2",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ac634d4e-f95a-45e3-bda2-38663d9c3f75",
+              "leftValue": "={{ $json.random_assign }}",
+              "rightValue": 10,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "9b274e2c-f4cc-4332-83e9-efc96d22b40d",
+              "leftValue": "={{ $json.random_assign }}",
+              "rightValue": 100,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        672,
+        384
+      ],
+      "id": "12f41955-8c22-4fd1-b3b0-0011696abe75",
+      "name": "If3",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO abandoned_carts (\n  phone, \n  first_name, \n  email, \n  product, \n  product_id,\n  price, \n  checkout_url, \n  store_name, \n  created_at,\n  is_control_group,\n  random_assign,\n  messages_sent,\n  order_completed,\n  session_duration\n)\nVALUES (\n  '{{ $json.phone }}',\n  '{{ $json.first_name }}',\n  '{{ $json.email }}',\n  '{{ $json.product }}',\n  '{{ $json.product_id }}',\n  {{ Number($json.price || 0) }},\n  '{{ $json.checkout_url }}',\n  '{{ $json.store_name }}',\n  NOW(),\n  {{ $json.is_control_group ? 'TRUE' : 'FALSE' }},\n  {{ Number($json.random_assign || 0) }},\n  0,\n  FALSE,\n  0\n)\nON CONFLICT (phone) \nDO UPDATE SET\n  first_name = EXCLUDED.first_name,\n  email = EXCLUDED.email,\n  product = EXCLUDED.product,\n  product_id = EXCLUDED.product_id,\n  price = EXCLUDED.price,\n  checkout_url = EXCLUDED.checkout_url,\n  store_name = EXCLUDED.store_name,\n  created_at = EXCLUDED.created_at,\n  is_control_group = EXCLUDED.is_control_group,\n  random_assign = EXCLUDED.random_assign;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        896,
+        288
+      ],
+      "id": "a82e3ee8-d2a3-4ec3-8183-1d04597c1861",
+      "name": "Execute a SQL query1",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE abandoned_carts \nSET \n  order_completed = {{ $('HTTP Request').item.json.orders?.length > 0 ? 'TRUE' : 'FALSE' }},\n  \n  order_value = {{ $('HTTP Request').item.json.orders?.[0]?.total_price || 0 }},\n  \n  completed_at = {{ $('HTTP Request').item.json.orders?.length > 0 ? 'NOW()' : 'NULL' }},\n  \n  completed_after_hours = {{ $('HTTP Request').item.json.orders?.length > 0 ? 24 : 'NULL' }},\n  \n  recovered_by_message = {{ $('HTTP Request').item.json.orders?.length > 0 ? 1 : 'NULL' }},\n  \n  message_1_sent_at = NOW(),\n  \n  conversation = COALESCE(conversation, '[]'::jsonb) || jsonb_build_object(\n    'sender', 'ai',\n    'message', $quote${{ $('Send an SMS/MMS/WhatsApp message').item.json.body || $('Send an SMS/MMS/WhatsApp message').item.json.message }}$quote$,\n    'timestamp', NOW()\n  )\nWHERE phone = '{{ $('Code in JavaScript2').item.json.phone }}';\n\n-- Add message to whatsapp_chat_histories for memory\nINSERT INTO whatsapp_chat_histories (session_id, message)\nVALUES (\n    '{{ $('Code in JavaScript2').item.json.phone }}',\n    json_build_object(\n        'type', 'ai',\n        'data', json_build_object(\n            'content', $quote${{ $('Send an SMS/MMS/WhatsApp message').item.json.body || $('Send an SMS/MMS/WhatsApp message').item.json.message }}$quote$,\n            'additional_kwargs', json_build_object('source', 'abandoned_cart')\n        )\n    )\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        3584,
+        96
+      ],
+      "id": "7550e063-88b2-433d-8bd9-c8ecaea96ec9",
+      "name": "Execute a SQL query2",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE abandoned_carts \nSET \n  order_completed = {{ ($('HTTP Request1').item.json.orders || $('HTTP Request1').item.json.body?.orders || []).length > 0 ? true : false }},\n  order_value = {{ \n    (() => {\n      const orders = $('HTTP Request1').item.json.orders || $('HTTP Request1').item.json.body?.orders;\n      if (!orders || orders.length === 0) return 0;\n      const o = orders[0];\n      const rawPrice = o.total_price || o.current_total_price || o.total_price_set?.shop_money?.amount || 0;\n      return parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;\n    })() \n  }},\n  completed_at = {{ ($('HTTP Request1').item.json.orders || $('HTTP Request1').item.json.body?.orders || []).length > 0 ? 'NOW()' : 'NULL' }},\n  completed_after_hours = {{ ($('HTTP Request1').item.json.orders || $('HTTP Request1').item.json.body?.orders || []).length > 0 ? 24 : 'NULL' }},\n  recovered_by_message = {{ ($('HTTP Request1').item.json.orders || $('HTTP Request1').item.json.body?.orders || []).length > 0 ? 1 : 'NULL' }}\nWHERE phone = '{{ $('Code in JavaScript').item.json.phone }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        4704,
+        0
+      ],
+      "id": "fa2e5259-def6-4f80-a236-c5896d4b491d",
+      "name": "Execute a SQL query3",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE abandoned_carts \nSET \n  order_completed = {{ $('HTTP Request1').item.json.orders?.length > 0 ? 'TRUE' : 'FALSE' }},\n  \n  order_value = {{ $('HTTP Request1').item.json.orders?.length > 0 ? ($('HTTP Request1').item.json.orders[0]?.total_price || 0) : 0 }},\n  \n  completed_at = {{ $('HTTP Request1').item.json.orders?.length > 0 ? 'NOW()' : 'NULL' }},\n  \n  completed_after_hours = {{ $('HTTP Request1').item.json.orders?.length > 0 ? 48 : 'NULL' }},\n  \n  recovered_by_message = {{ $('HTTP Request1').item.json.orders?.length > 0 ? 2 : 'NULL' }},\n  \n  message_2_sent_at = NOW(),\n  \n  -- COALESCE handles null array safety, $quote$ handles message string escaping\n  conversation = COALESCE(conversation, '[]'::jsonb) || jsonb_build_object(\n    'sender', 'ai',\n    'message', $quote${{ $('Send an SMS/MMS/WhatsApp message1').item.json.body || $('Send an SMS/MMS/WhatsApp message1').item.json.message }}$quote$,\n    'timestamp', NOW()\n  )\nWHERE regexp_replace(phone, '[^\\d]', '', 'g') LIKE '%' || regexp_replace('{{ $('Code in JavaScript2').item.json.phone }}', '[^\\d]', '', 'g') || '%';\n\n-- Add message 2 to whatsapp_chat_histories for AI Agent memory\nINSERT INTO whatsapp_chat_histories (session_id, message)\nVALUES (\n    '{{ $('Code in JavaScript2').item.json.phone }}',\n    json_build_object(\n        'type', 'ai',\n        'data', json_build_object(\n            'content', $quote${{ $('Send an SMS/MMS/WhatsApp message1').item.json.body || $('Send an SMS/MMS/WhatsApp message1').item.json.message }}$quote$,\n            'additional_kwargs', json_build_object('source', 'abandoned_cart_reminder_2')\n        )\n    )\n);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        5376,
+        0
+      ],
+      "id": "1d3c3a17-7ec9-4ded-883c-a6d67f015e77",
+      "name": "Execute a SQL query4",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE abandoned_carts \nSET \n  order_completed = {{ ($('HTTP Request5').item.json.orders || $('HTTP Request5').item.json.body?.orders || []).length > 0 ? true : false }},\n  order_value = {{ \n    (() => {\n      const orders = $('HTTP Request5').item.json.orders || $('HTTP Request5').item.json.body?.orders;\n      if (!orders || orders.length === 0) return 0;\n      const o = orders[0];\n      const rawPrice = o.total_price || o.current_total_price || o.total_price_set?.shop_money?.amount || 0;\n      return parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;\n    })() \n  }},\n  completed_at = {{ ($('HTTP Request5').item.json.orders || $('HTTP Request5').item.json.body?.orders || []).length > 0 ? 'NOW()' : 'NULL' }},\n  completed_after_hours = {{ ($('HTTP Request5').item.json.orders || $('HTTP Request5').item.json.body?.orders || []).length > 0 ? 48 : 'NULL' }},\n  recovered_by_message = {{ ($('HTTP Request5').item.json.orders || $('HTTP Request5').item.json.body?.orders || []).length > 0 ? 2 : 'NULL' }}\nWHERE phone = '{{ $('Code in JavaScript').item.json.phone }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        6048,
+        0
+      ],
+      "id": "5ae2a447-87f5-4a8b-90c0-8fafef90b487",
+      "name": "Execute a SQL query5",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        576
+      ],
+      "id": "3b928566-6454-4519-95ce-57cdca6ae03d",
+      "name": "Wait4",
+      "webhookId": "4e00ec36-9979-4a6b-bc13-ecbaaa0e22cb",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "notes": "WAIT 7 DAYS"
+    },
+    {
+      "parameters": {
+        "url": "https://de7isd-p0.myshopify.com/admin/api/2024-01/orders.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "created_at_min",
+              "value": "={{ new Date($('Code in JavaScript').item.json.created_at).toISOString() }}"
+            },
+            {
+              "name": "status",
+              "value": "any"
+            },
+            {
+              "name": "email",
+              "value": "={{ $('Code in JavaScript').item.json.email }}"
+            },
+            {
+              "name": "financial_status",
+              "value": "paid"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        1344,
+        576
+      ],
+      "id": "5d3815be-63a5-428b-94f5-42ea6c16823f",
+      "name": "HTTP Request6",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "2TIhQDWqqh27z3bz",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "CHECK ORDER IS COMPLETED OR NOT"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "7cfcdae9-f719-4a92-b7f0-b6f030e06a50",
+              "leftValue": "={{ $('HTTP Request3').item.json.messages.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        4256,
+        96
+      ],
+      "id": "6c6328b7-d18c-4ada-a34f-80bd974ed53d",
+      "name": "If5",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        4480,
+        192
+      ],
+      "id": "b8188d40-1847-41a7-9e35-d51527a1b949",
+      "name": "No Operation, do nothing1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE abandoned_carts \nSET \n  -- 1. Check if order was completed\n  order_completed = {{ $('HTTP Request6').item.json.orders?.length > 0 ? true : false }},\n  \n  -- 2. Update order value (0 if not completed)\n  order_value = {{ $('HTTP Request6').item.json.orders?.length > 0 ? ($('HTTP Request6').item.json.orders[0]?.total_price || 0) : 0 }},\n  \n  -- 3. Set completed timestamp if order was placed (Use raw SQL NOW() or NULL without quotes)\n  completed_at = CASE \n    WHEN {{ $('HTTP Request6').item.json.orders?.length > 0 ? true : false }} THEN NOW() \n    ELSE NULL \n  END,\n  \n  -- 4. Set recovery attribution\n  recovered_by_message = CASE \n    WHEN {{ $('HTTP Request6').item.json.orders?.length > 0 ? true : false }} THEN 1 \n    ELSE NULL \n  END\n\nWHERE regexp_replace(phone, '[^\\d]', '', 'g') LIKE '%' || regexp_replace('{{ $('Code in JavaScript').item.json.phone || $json.phone }}', '[^\\d]', '', 'g') || '%';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1568,
+        576
+      ],
+      "id": "92eb357b-0a89-486b-a619-22e7ea85f0a5",
+      "name": "Execute a SQL query8",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT \n  id,\n  phone,\n  order_completed,\n  GREATEST(message_1_sent_at, message_2_sent_at, message_3_sent_at) AS last_message_sent_at,\n  \n  -- Calculate hours since last message ONLY IF the previous cart was never completed\n  CASE \n    WHEN order_completed = TRUE THEN NULL\n    ELSE EXTRACT(EPOCH FROM (NOW() - GREATEST(message_1_sent_at, message_2_sent_at, message_3_sent_at))) / 3600\n  END AS hours_since_last_unrecovered_message\n\nFROM abandoned_carts\nWHERE regexp_replace(phone, '[^\\d]', '', 'g') LIKE '%' || regexp_replace('{{ $('Code in JavaScript').item.json.phone }}', '[^\\d]', '', 'g') || '%'\nORDER BY created_at DESC\nLIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        1120,
+        288
+      ],
+      "id": "b0990bfc-0004-416a-a1c2-cb3447927c43",
+      "name": "Execute a SQL query9",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f5cba3ec-9ab1-42fb-9205-9b048e490626",
+              "leftValue": "={{ Number($json.hours_since_last_unrecovered_message || 0) }}",
+              "rightValue": 48,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            },
+            {
+              "id": "191b45f7-ad06-4437-8e04-dbf23e03cf8f",
+              "leftValue": "={{ $json.hours_since_last_unrecovered_message }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1344,
+        288
+      ],
+      "id": "44c8db21-ed91-4d15-8bf6-b38ac8bf9eeb",
+      "name": "If8",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        2464,
+        288
+      ],
+      "id": "5d487f31-83b5-46f7-910a-44272b4ba294",
+      "name": "No Operation, do nothing3"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO abandoned_carts (\n  phone, \n  first_name, \n  email, \n  product, \n  product_id,\n  price, \n  checkout_url, \n  store_name, \n  created_at,\n  is_control_group,\n  random_assign,\n  messages_sent,\n  order_completed,\n  session_duration\n)\nVALUES (\n  '{{ $json.phone }}',\n  '{{ $json.first_name }}',\n  '{{ $json.email }}',\n  '{{ $json.product }}',\n  '{{ $json.product_id }}',\n  {{ Number($json.price || 0) }},\n  '{{ $json.checkout_url }}',\n  '{{ $json.store_name }}',\n  NOW(),\n  {{ $json.is_control_group ? 'TRUE' : 'FALSE' }},\n  {{ Number($json.random_assign || 0) }},\n  0,\n  FALSE,\n  0\n)\nON CONFLICT (phone) \nDO UPDATE SET\n  first_name = EXCLUDED.first_name,\n  email = EXCLUDED.email,\n  product = EXCLUDED.product,\n  product_id = EXCLUDED.product_id,\n  price = EXCLUDED.price,\n  checkout_url = EXCLUDED.checkout_url,\n  store_name = EXCLUDED.store_name,\n  created_at = EXCLUDED.created_at,\n  is_control_group = EXCLUDED.is_control_group,\n  random_assign = EXCLUDED.random_assign;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        896,
+        576
+      ],
+      "id": "0b14f3d2-3f34-43bf-81e2-fb265bdf8f0d",
+      "name": "Execute a SQL query10",
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "9sUbaNZeCWB1gbg9",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1568,
+        384
+      ],
+      "id": "e7028981-5dea-4ee6-a792-63c1fd9e9e63",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "e352aa23-22e4-4dc3-ac0a-16e8652bd9f3",
+              "leftValue": "={{ $('HTTP Request5').item.json.orders.length }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        6272,
+        0
+      ],
+      "id": "94ddb1e5-570c-42d8-a087-6b9805a16a01",
+      "name": "If4",
+      "retryOnFail": true
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "If5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait2": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request5": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait3": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message3": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query2": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query3": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query4": {
+      "main": [
+        [
+          {
+            "node": "Wait2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query5": {
+      "main": [
+        [
+          {
+            "node": "If4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait4": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If5": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request6": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query9": {
+      "main": [
+        [
+          {
+            "node": "If8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If8": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query10": {
+      "main": [
+        [
+          {
+            "node": "Wait4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If4": {
+      "main": [
+        []
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "455c2351-78f5-4af4-819a-4bfb9256f7ec",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "81bb7197b516efb739cfbc677fda9462da65943f50b888b23603da0381afe1ad"
+  },
+  "nodeGroups": [],
+  "id": "gzum28sbBaiIbID1",
+  "tags": []
+}

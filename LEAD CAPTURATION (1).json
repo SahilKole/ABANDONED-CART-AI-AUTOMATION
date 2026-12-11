@@ -1,0 +1,776 @@
+{
+  "name": "LEAD CAPTURATION",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "7e021940-3a1c-46a2-9004-a1c8843b2048",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -3712,
+        288
+      ],
+      "id": "273e1f68-a378-4c63-8057-b67fd47ff4f0",
+      "name": "Webhook",
+      "webhookId": "7e021940-3a1c-46a2-9004-a1c8843b2048",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "notes": "CUSTOMER LOGED-IN"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Step 1: Safely extract payload (handles n8n Webhook body wrapper)\nconst inputData = $input.first().json;\nconst item = inputData.body || inputData;\n\n// Step 2: Safe payload extraction with Shopify nested fallbacks\nconst rawPhone = item.phone || item.default_address?.phone || item.customer?.phone || item.shipping_address?.phone || item.billing_address?.phone || '';\nconst rawEmail = item.email || item.customer?.email || item.contact_email || '';\nconst firstName = item.first_name || item.customer?.first_name || item.default_address?.first_name || 'Valued Customer';\n\n// Step 3: Normalize & Sanitize Phone Number to E.164 Format\nfunction formatE164(phone) {\n  if (!phone) return null;\n  let cleaned = String(phone).replace(/[^\\d+]/g, '');\n  if (!cleaned) return null;\n  \n  if (!cleaned.startsWith('+')) {\n    cleaned = '+' + cleaned;\n  }\n  return cleaned;\n}\n\nconst sanitizedPhone = formatE164(rawPhone);\nconst sanitizedEmail = String(rawEmail).toLowerCase().trim();\n\n// Step 4: Validate Critical Data\nconst isValidLead = Boolean(sanitizedPhone || sanitizedEmail);\n\n// Step 5: Return standard n8n output array\nreturn [{\n  json: {\n    phone: sanitizedPhone,\n    email: sanitizedEmail,\n    first_name: firstName,\n    is_valid: isValidLead,\n    sql_params: {\n      lookup_phone: sanitizedPhone,\n      lookup_email: sanitizedEmail\n    },\n    received_at: new Date().toISOString()\n  }\n}];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -3488,
+        288
+      ],
+      "id": "f767661d-21be-4621-92a7-76aee6da12d6",
+      "name": "Code in JavaScript",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "notes": "EXTRACTED IMP INFO"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://0jsbxs-za.myshopify.com/admin/api/2026-07/price_rules/1831761772795/discount_codes.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"discount_code\": {\n    \"code\": \"WELCOME-{{ $('Code in JavaScript').item.json.first_name.toUpperCase() }}-{{ Math.floor(1000 + Math.random() * 9000) }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -2592,
+        192
+      ],
+      "id": "0f34d686-ffbe-445b-a959-d50365dbef54",
+      "name": "HTTP Request",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "4N8obeKuj6PMShfo",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "DISCOUNT FOR NEW CUSTOMER"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Customer Data:\n- First Name: {{ $('Code in JavaScript').item.json.first_name }}\n- Discount Code: {{ $('HTTP Request').item.json.discount_code.code }}\n- Message Type: {{ $('Code in JavaScript').item.json.message_type }}\n\nTask:\nGenerate the exact {{ $('Code in JavaScript').item.json.message_type }} WhatsApp message using the customer details provided.",
+        "options": {
+          "systemMessage": "You are an AI Concierge for an exclusive e-commerce brand. Generate TWO separate WhatsApp messages in plain English for a customer based on their details.\n\nRULES:\n- Do NOT include conversational setup or markdown formatting outside JSON.\n- Output ONLY a valid JSON object with the keys \"welcome_message\" and \"followup_24h_message\".\n- Always address the customer by their First Name.\n- Include their unique Discount Code inside single asterisks for bolding (e.g., *CODE123*).\n- Never add links or URLs yourself.\n\nJSON STRUCTURE REQUIRED:\n{\n  \"welcome_message\": \"Immediate welcome message text...\",\n  \"followup_24h_message\": \"24-hour follow-up message text...\"\n}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -2368,
+        192
+      ],
+      "id": "a83c5828-6df5-49e0-83f4-3a0912e7ff06",
+      "name": "AI Agent",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -2400,
+        432
+      ],
+      "id": "0d17b7f7-f309-4cc2-afc8-26812b4dcc45",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "wTmvtpJ1rGThpzb8",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Code in JavaScript').item.json.phone }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        -2240,
+        432
+      ],
+      "id": "3203bc5e-fa5a-477e-a277-e62bdf4b85d2",
+      "name": "Simple Memory",
+      "retryOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "// Grab the raw text generated by the AI Agent\nconst rawOutput = $('AI Agent').item.json.output || '';\nlet parsedMessages = {};\n\n// Parse JSON response from the AI Agent\ntry {\n  parsedMessages = typeof rawOutput === 'object' ? rawOutput : JSON.parse(rawOutput);\n} catch (e) {\n  // Strip Markdown code block wrappers if present\n  const cleanText = rawOutput.replace(/```json|```/g, '').trim();\n  parsedMessages = JSON.parse(cleanText);\n}\n\n// Store Link\nconst storeUrl = 'https://bmynuy-9y.myshopify.com';\n\n// Helper function to clean text formatting (strips extra spaces & multi-newlines)\nconst formatMessage = (text) => {\n  if (!text) return '';\n  return text\n    .replace(/[ \\t]+/g, ' ')       // Collapse multiple spaces/tabs into one\n    .replace(/\\n\\s*\\n\\s*\\n+/g, '\\n\\n') // Limit consecutive line breaks to a max of two\n    .trim();\n};\n\n// Clean extracted messages and append store link at the end\nconst welcomeClean = formatMessage(parsedMessages.welcome_message);\nconst followupClean = formatMessage(parsedMessages.followup_24h_message);\n\nconst welcomeFinal = `${welcomeClean}\\n\\n${storeUrl}`;\nconst followupFinal = `${followupClean}\\n\\n${storeUrl}`;\n\n// Return structured JSON with both processed messages\nreturn [\n  {\n    json: {\n      lead_phone: $('Code in JavaScript').item.json.lead_phone || $input.first().json.phone,\n      first_name: $('Code in JavaScript').item.json.first_name,\n      discount_code: $('HTTP Request').item.json.discount_code.code,\n      welcome_message: welcomeFinal,\n      followup_24h_message: followupFinal\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -2016,
+        192
+      ],
+      "id": "d55d3a8d-89f5-46ff-b027-7dfb05052af8",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "={{ $json.welcome_message }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        -1792,
+        192
+      ],
+      "id": "26a61fb5-a48d-4cf2-9213-1dd68f6ca99e",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "twilioApi": {
+          "id": "awmqshNIvIXaBA1p",
+          "name": "Twilio account"
+        }
+      },
+      "notes": "WELCOME MSG AND DISCOUNT"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://0jsbxs-za.myshopify.com/admin/api/2026-07/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"query { orders(first: 1, query: \\\"discount_code:{{ $('HTTP Request').item.json.discount_code.code }}\\\") { edges { node { id name createdAt } } } }\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -1344,
+        192
+      ],
+      "id": "f864b538-723a-4434-95ed-2b677a7f23ea",
+      "name": "HTTP Request1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "4N8obeKuj6PMShfo",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "USED THE DISCOUNT?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9fc02923-30fd-45f5-a981-3d3252a80a56",
+              "leftValue": "={{ $json.data.orders.edges }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -1120,
+        192
+      ],
+      "id": "e211f82d-e87a-4340-b4eb-2f082986279d",
+      "name": "If",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "notes": "IF NOT USED"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "={{ $('Code in JavaScript1').item.json.followup_24h_message }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        -896,
+        96
+      ],
+      "id": "eb4ad005-0db1-47a7-ae67-fe001edb42ff",
+      "name": "Send an SMS/MMS/WhatsApp message1",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "twilioApi": {
+          "id": "awmqshNIvIXaBA1p",
+          "name": "Twilio account"
+        }
+      },
+      "notes": "SEND A REMINDER"
+    },
+    {
+      "parameters": {
+        "url": "=https://0jsbxs-za.myshopify.com/admin/api/2026-07/customers/search.json?query=phone:{{ $json.phone }}",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "query",
+              "value": "={{ $json.phone }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -3264,
+        288
+      ],
+      "id": "68dab0f5-6ce5-40b4-8cbf-733333a5ec36",
+      "name": "HTTP Request2",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "4N8obeKuj6PMShfo",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "IS IT A NEW CUSTOMER?"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "c2ba9c0c-830c-481b-83c2-673606b3e735",
+              "leftValue": "={{ $json.customers }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -3040,
+        288
+      ],
+      "id": "c7bd5572-6358-4e06-9f05-6853d3c914f8",
+      "name": "If1",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "IF YES...SEND A GIFT\n"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -2816,
+        384
+      ],
+      "id": "b238f4c5-7dae-49a2-8599-3accd66cbf66",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO customer_leads (\n  first_name, \n  email, \n  phone, \n  is_valid, \n  received_at, \n  converted, \n  followup_24h_sent\n)\nVALUES (\n  '{{ $('Code in JavaScript').item.json.first_name }}',\n  '{{ $('Code in JavaScript').item.json.email }}',\n  '{{ $('Code in JavaScript').item.json.phone }}',\n  {{ $('Code in JavaScript').item.json.is_valid }},\n  '{{ $('Code in JavaScript').item.json.received_at }}',\n  'f',\n  FALSE\n)\nON CONFLICT (phone) \nDO UPDATE SET \n  first_name = EXCLUDED.first_name,\n  email = EXCLUDED.email,\n  is_valid = EXCLUDED.is_valid,\n  received_at = EXCLUDED.received_at;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        -2816,
+        192
+      ],
+      "id": "026011d9-dcbe-43a5-9385-c1c04a4375bd",
+      "name": "Execute a SQL query",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "postgres": {
+          "id": "16sRxefhn4ta1qK4",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "STORES THE INFO"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://0jsbxs-za.myshopify.com/admin/api/2026-07/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"query { orders(first: 1, query: \\\"discount_code:{{ $('HTTP Request').item.json.discount_code.code }}\\\") { edges { node { id name createdAt } } } }\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -448,
+        96
+      ],
+      "id": "4858c9ab-03fd-41b1-ac63-82fbbf716168",
+      "name": "HTTP Request3",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "4N8obeKuj6PMShfo",
+          "name": "Shopify account"
+        }
+      },
+      "notes": "DISCOUNT USED?"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE customer_leads \nSET converted = 't'\nWHERE phone = '{{ $('Code in JavaScript').item.json.phone }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        0,
+        192
+      ],
+      "id": "91f945db-fdeb-474d-b5c8-d68308bcdec9",
+      "name": "Execute a SQL query1",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "id": "16sRxefhn4ta1qK4",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "STORE IF USED"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9fc02923-30fd-45f5-a981-3d3252a80a56",
+              "leftValue": "={{ $('HTTP Request3').item.json.data.orders.edges }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "empty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -224,
+        96
+      ],
+      "id": "ea063929-b4dc-42d2-89fd-d3336fba9a3f",
+      "name": "If2",
+      "notesInFlow": true,
+      "retryOnFail": true,
+      "notes": "CHECKS DISCOUNT USED OR NOT"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE customer_leads \nSET converted = 't'\nWHERE phone = '{{ $('Code in JavaScript').item.json.phone }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        -896,
+        288
+      ],
+      "id": "cb31930e-5b30-46f5-839d-08462c949970",
+      "name": "Execute a SQL query2",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "id": "16sRxefhn4ta1qK4",
+          "name": "Postgres account"
+        }
+      },
+      "notes": "STORE INFO IF USED"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "a7a991c1-3729-4782-acc9-42c6a7609e1f",
+      "name": "No Operation, do nothing1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE customer_leads \nSET followup_24h_sent = TRUE\nWHERE phone = '{{ $('Code in JavaScript').item.json.phone }}';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        -672,
+        96
+      ],
+      "id": "7446d56a-17ad-493b-88c4-10864f99223a",
+      "name": "Execute a SQL query3",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "credentials": {
+        "postgres": {
+          "id": "16sRxefhn4ta1qK4",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        -1568,
+        192
+      ],
+      "id": "b942d61c-6a7a-432c-803e-160d6c8dee2b",
+      "name": "Wait",
+      "webhookId": "11bc8615-9991-4e91-90ab-a806d015794b",
+      "retryOnFail": true,
+      "notesInFlow": true,
+      "notes": "LETS WAIT FOR 24HRS"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request2": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request3": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "No Operation, do nothing1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query3": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "7604284d-ac8a-404c-aacc-a58674de7c9b",
+  "meta": {
+    "instanceId": "975e96e3ae9a02482742056bb5224ae81b5d714058013ec57ac32e4d729b2d72"
+  },
+  "nodeGroups": [],
+  "id": "ScLqcMRb8UUjJ4wW",
+  "tags": []
+}

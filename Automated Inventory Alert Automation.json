@@ -1,0 +1,179 @@
+{
+  "name": "Automated Inventory Alert Automation",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "814fc008-4270-4392-8962-30536921bf9b",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "7eb37b4e-e1fc-46c4-8978-a6c650b4b7bc",
+      "name": "Webhook",
+      "webhookId": "814fc008-4270-4392-8962-30536921bf9b"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://dm58g3-ku.myshopify.com/admin/api/2024-01/graphql.json",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "shopifyOAuth2Api",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"query\": \"query getInventoryItem($id: ID!) { inventoryItem(id: $id) { id sku variant { title product { title } } } }\",\n  \"variables\": {\n    \"id\": \"gid://shopify/InventoryItem/{{ $json.body.inventory_item_id.toString() }}\"\n  }\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d35793dd-f457-48cc-9d1f-359ad8295f12",
+      "name": "HTTP Request",
+      "credentials": {
+        "shopifyOAuth2Api": {
+          "id": "Yk0RYGaFX70i4sxE",
+          "name": "Shopify account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "18d30977-8850-431d-bf2f-77010825b368",
+              "leftValue": "={{ $('Webhook').item.json.body.available }}",
+              "rightValue": 10,
+              "operator": {
+                "type": "number",
+                "operation": "lte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        448,
+        0
+      ],
+      "id": "f1d90f62-f60a-4f88-acc0-90620c852b90",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "ESCALATE",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "49a651fe-3b00-49f9-a2ed-80f08a5eb075",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "credentials": {
+        "twilioApi": {
+          "id": "s6NHCus6fLnCs32x",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        672,
+        96
+      ],
+      "id": "de8ee7b9-70af-4328-ba75-ff9e092a46a7",
+      "name": "No Operation, do nothing"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "bde91f7d-29c1-4348-b0ac-b5d648551c6f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "027b0dee49e8b1d8f2a6685fae0b4b33f0edbf2476881a0a4d839e7c2ea8ab05"
+  },
+  "nodeGroups": [],
+  "id": "mQ93I0OXkrst4GgK",
+  "tags": []
+}

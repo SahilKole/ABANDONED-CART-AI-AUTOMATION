@@ -1,0 +1,316 @@
+{
+  "name": "POST ORDER FOLLOW-UP",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "34def08c-9878-4db3-bc56-816cf0c1d443",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -1136,
+        -128
+      ],
+      "id": "2ac9b7e9-7762-4814-a315-e3d25bfd0742",
+      "name": "Webhook",
+      "webhookId": "34def08c-9878-4db3-bc56-816cf0c1d443"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Please generate the required WhatsApp/SMS message using the following order details:\n\nEvent Type: {{ $json.event_type }}\nCustomer Name: {{ $json.customer_first_name }}\nOrder Number: {{ $json.order_number }}\nTracking URL: {{ $json.tracking_url || 'N/A' }}\n\nRemember to respond ONLY with valid JSON containing the keys \"order_created_message\" and \"order_fulfilled_message\".",
+        "options": {
+          "systemMessage": "=You are an expert e-commerce copywriter specializing in WhatsApp and SMS customer messaging for premium brands.\n\nYour task is to generate TWO distinct, concise, and engaging messages based on the customer and order details provided:\n1. Message 1 (Order Confirmation): A warm, brief thank-you message confirming the purchase.\n2. Message 2 (Order Fulfilled): An exciting, direct notification letting the customer know their order has shipped, including their tracking link.\n\nFormatting Guidelines:\n- Keep both messages clean, simple, and brief (under 40-50 words each), matching the exact length standard of top e-commerce brands (e.g., Nike, Zara, Amazon).\n- Use natural placeholders for dynamic fields (e.g.,{{ $json.customer_first_name }},  {{ $json.order_number }},{{ $json.tracking_url || 'N/A' }}).\n- Use a friendly, polite tone with 1–2 tasteful emojis. Avoid pushy sales jargon, long paragraphs, or fluff.\n- Output strictly valid JSON with two keys: \"order_created_message\" and \"order_fulfilled_message\". Do not output markdown codeblocks or extra conversational text."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -688,
+        -128
+      ],
+      "id": "bad29515-d0cd-4af7-b3ec-62a25879b84f",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  const body = item.json.body || item.json;\n  const headers = item.json.headers || {};\n  \n  // Topic detection\n  const topic = headers['x-shopify-topic'] || (body.fulfillments ? 'orders/fulfilled' : 'orders/create');\n\n  // Customer & Address objects\n  const customer = body.customer || {};\n  const shippingAddress = body.shipping_address || {};\n  const billingAddress = body.billing_address || {};\n  const defaultAddress = customer.default_address || {};\n\n  // Comprehensive Phone Extraction\n  const phone = customer.phone || \n                shippingAddress.phone || \n                billingAddress.phone || \n                defaultAddress.phone || \n                body.phone || \n                '';\n\n  const firstName = customer.first_name || shippingAddress.first_name || 'Customer';\n  const orderNumber = body.order_number ? body.order_number.toString() : '';\n\n  if (topic === 'orders/create') {\n    results.push({\n      json: {\n        event_type: 'order_created',\n        customer_first_name: firstName,\n        phone: phone,\n        order_number: orderNumber\n      }\n    });\n\n  } else if (topic === 'orders/fulfilled') {\n    const fulfillments = body.fulfillments || [];\n    const latestFulfillment = fulfillments.length > 0 ? fulfillments[fulfillments.length - 1] : {};\n\n    results.push({\n      json: {\n        event_type: 'order_fulfilled',\n        customer_first_name: firstName,\n        phone: phone,\n        order_number: orderNumber,\n        tracking_url: latestFulfillment.tracking_url || (latestFulfillment.tracking_urls ? latestFulfillment.tracking_urls[0] : '')\n      }\n    });\n  }\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -912,
+        -128
+      ],
+      "id": "4758018d-c9af-4edd-99ed-dd7911ace68f",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -608,
+        128
+      ],
+      "id": "fa094ade-340a-45d1-9adf-4996f78128bc",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "wTmvtpJ1rGThpzb8",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "0f191a6b-594a-4b58-aa1d-3c25f222431b",
+              "leftValue": "={{ $json.event_type }}",
+              "rightValue": "order_created",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -112,
+        -128
+      ],
+      "id": "ef81e778-303e-48cf-a291-ddc3a15df0bd",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "={{ $json.order_created_message }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -224
+      ],
+      "id": "ffc222df-058e-4e1e-a75d-39c3b336e38c",
+      "name": "Send an SMS/MMS/WhatsApp message",
+      "credentials": {
+        "twilioApi": {
+          "id": "awmqshNIvIXaBA1p",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "from": "+14155238886",
+        "to": "+918262966254",
+        "toWhatsapp": true,
+        "message": "={{ $('Code in JavaScript1').item.json.order_fulfilled_message }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        112,
+        -32
+      ],
+      "id": "00fedeac-a5e8-4373-92f8-c502f8bd0047",
+      "name": "Send an SMS/MMS/WhatsApp message1",
+      "credentials": {
+        "twilioApi": {
+          "id": "awmqshNIvIXaBA1p",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const items = $input.all();\nconst results = [];\n\nfor (const item of items) {\n  // Extract output from AI Agent\n  let aiOutput = item.json.output || item.json.text || item.json;\n  \n  // Parse JSON string if the AI model returned raw stringified text\n  if (typeof aiOutput === 'string') {\n    try {\n      aiOutput = JSON.parse(aiOutput);\n    } catch (e) {\n      // Clean possible Markdown formatting like ```json ... ```\n      const cleaned = aiOutput.replace(/```json|```/g, '').trim();\n      aiOutput = JSON.parse(cleaned);\n    }\n  }\n\n  // Get recipient phone number and event type from the earlier Javascript node\n  const phone = $('Code in JavaScript').item.json.phone;\n  const eventType = $('Code in JavaScript').item.json.event_type;\n\n  results.push({\n    json: {\n      phone: phone,\n      event_type: eventType,\n      order_created_message: aiOutput.order_created_message || '',\n      order_fulfilled_message: aiOutput.order_fulfilled_message || ''\n    }\n  });\n}\n\nreturn results;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -336,
+        -128
+      ],
+      "id": "a672dbfa-58ac-4a2c-be1a-033f0774fcf3",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO orders (\n    order_number, \n    customer_first_name, \n    phone, \n    order_status, \n    created_msg_sent, \n    updated_at\n) \nVALUES (\n    '{{ $('Code in JavaScript').item.json.order_number }}', \n    '{{ $('Code in JavaScript').item.json.customer_first_name }}', \n    '{{ $('Code in JavaScript').item.json.phone }}', \n    'order_created', \n    TRUE, \n    NOW()\n)\nON CONFLICT (order_number) \nDO UPDATE SET \n    order_status = 'order_created',\n    created_msg_sent = TRUE,\n    updated_at = NOW();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        336,
+        -224
+      ],
+      "id": "3d94fa85-46e4-4d33-8ba1-85d32f9c4d27",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "16sRxefhn4ta1qK4",
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO orders (\n    order_number, \n    customer_first_name, \n    phone, \n    order_status, \n    fulfilled_msg_sent, \n    tracking_url, \n    updated_at\n) \nVALUES (\n    '{{ $('Code in JavaScript').item.json.order_number }}', \n    '{{ $('Code in JavaScript').item.json.customer_first_name }}', \n    '{{ $('Code in JavaScript').item.json.phone }}', \n    'order_fulfilled', \n    TRUE, \n    '{{ $('Code in JavaScript').item.json.tracking_url }}', \n    NOW()\n)\nON CONFLICT (order_number) \nDO UPDATE SET \n    order_status = 'order_fulfilled',\n    fulfilled_msg_sent = TRUE,\n    tracking_url = EXCLUDED.tracking_url,\n    updated_at = NOW();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.7,
+      "position": [
+        336,
+        -32
+      ],
+      "id": "73d36546-4860-480d-b5fd-a02b4237c19c",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "postgres": {
+          "id": "16sRxefhn4ta1qK4",
+          "name": "Postgres account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send an SMS/MMS/WhatsApp message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send an SMS/MMS/WhatsApp message1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "b0139033-0f27-449d-ad4d-7676e52572ed",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "975e96e3ae9a02482742056bb5224ae81b5d714058013ec57ac32e4d729b2d72"
+  },
+  "nodeGroups": [],
+  "id": "1pX6LHDostFbSLxe",
+  "tags": []
+}
