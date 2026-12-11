@@ -18,9 +18,6 @@ Production-ready workflow automations built in **n8n** for Shopify D2C brands, i
 ### 4. Low-Stock Inventory Alerts (`inventory-alerts.json`)
 - Monitors SKU stock levels and alerts operations teams before stockouts occur.
 
-### 5. AI Customer Support Chatbot (`ai-support-chatbot.json`)
-- Handles common order, sizing, and policy inquiries automatically.
-
 ## Setup & Usage
 1. Download any `.json` file from this repository.
 2. In your n8n instance, open a blank workflow and select **Import from File** (or paste the JSON directly onto the canvas).
